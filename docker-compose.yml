@@ -1,0 +1,98 @@
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: postgres-tcc
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tcc_db
+    ports:
+      - "5432:5432"
+    networks:
+      - tcc-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M 
+    volumes:
+      - postgres_data:/var/lib/postgresql # Salva os dados do banco em um volume persistente
+
+  api-mvc:
+    build: ./mvc/mvc 
+    container_name: spring-api-mvc
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/tcc_db
+    depends_on:
+      - db
+    networks:
+      - tcc-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M 
+
+  api-webflux:
+    build: ./webflux/webflux # Caminho relativo para a pasta do WebFlux
+    container_name: spring-api-webflux
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_R2DBC_URL=r2dbc:postgresql://db:5432/tcc_db
+    depends_on:
+      - db
+    networks:
+      - tcc-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  influxdb:
+    image: influxdb:1.8-alpine
+    container_name: influxdb-tcc
+    ports:
+      - "8086:8086"
+    environment:
+      - INFLUXDB_DB=k6
+    networks:
+      - tcc-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M 
+    volumes:
+      - influxdb_data:/var/lib/influxdb
+
+  grafana:
+    image: grafana/grafana:13.0.1
+    container_name: grafana-tcc
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin  
+    depends_on:
+      - influxdb
+    networks:
+      - tcc-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+    volumes:
+      - grafana_data:/var/lib/grafana    
+
+volumes:
+  postgres_data:
+  influxdb_data:
+  grafana_data:
+
+networks:
+  tcc-network:
+    driver: bridge
